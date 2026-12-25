@@ -2,7 +2,8 @@
 *
 !.gitignore
 !README.md
-!업무일지.md
+!업무일지/
+!업무일지/*.md
 !2026-12-24_버전화면.jpg
 !tools/
 !tools/*.py
