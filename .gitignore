@@ -1,0 +1,10 @@
+# 허용한 것만 올린다 (순정 펌웨어 · 업데이터 · 개인 파일이 섞이지 않게)
+*
+!.gitignore
+!README.md
+!업무일지.md
+!2026-12-24_버전화면.jpg
+!tools/
+!tools/*.py
+!docs/
+!docs/*.md
