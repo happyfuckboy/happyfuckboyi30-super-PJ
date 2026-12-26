@@ -22,14 +22,16 @@ typedef struct {
     WCHAR face[32];
 } LOGFONT;
 typedef struct { long x, y; } POINT;
+typedef struct { unsigned short year, month, weekday, day, hour, minute, second, millisecond; } SYSTEMTIME;
 
 enum { WM_PAINT = 0x0f, WM_COMMAND = 0x111, WM_TIMER = 0x113, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202 };
 enum { WS_EX_TOPMOST = 8, WS_EX_NOACTIVATE = 0x08000000 };
+enum { SW_HIDE = 0, SW_SHOWNA = 8 };
 enum { SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10 };
 #define HWND_TOPMOST ((HANDLE)-1)
 #define WS_POPUP 0x80000000u
 #define WS_VISIBLE 0x10000000u
-enum { DT_LEFT = 0, DT_CENTER = 1, DT_VCENTER = 4, DT_SINGLELINE = 0x20, DT_END_ELLIPSIS = 0x8000,
+enum { DT_LEFT = 0, DT_CENTER = 1, DT_RIGHT = 2, DT_VCENTER = 4, DT_SINGLELINE = 0x20, DT_END_ELLIPSIS = 0x8000,
        TRANSPARENT = 1 };
 enum { FW_BOLD = 700, ANTIALIASED_QUALITY = 4, NULL_PEN = 8, CP_UTF8 = 65001, SRCCOPY = 0x00cc0020 };
 
@@ -70,6 +72,18 @@ HANDLE OpenProcess(unsigned access, int inherit, unsigned process);
 int ReadProcessMemory(HANDLE process, const void *address, void *buffer, unsigned size, unsigned *done);
 int CloseHandle(HANDLE handle);
 unsigned GetTickCount(void);
+void Sleep(unsigned milliseconds);
+int EnumWindows(int (*visit)(HANDLE window, long extra), long extra);
+int ShowWindow(HANDLE window, int show);
+int IsWindowVisible(HANDLE window);
+int GetWindowRect(HANDLE window, RECT *area);
+HANDLE GetForegroundWindow(void);
+int GetClassNameW(HANDLE window, WCHAR *text, int capacity);
+int GetWindowTextW(HANDLE window, WCHAR *text, int capacity);
+int wsprintfW(WCHAR *text, const WCHAR *format, ...);
+void GetLocalTime(SYSTEMTIME *now);
+int SystemTimeToFileTime(const SYSTEMTIME *time, unsigned long long *ticks);
+int FileTimeToSystemTime(const unsigned long long *ticks, SYSTEMTIME *time);
 int MultiByteToWideChar(unsigned page, unsigned flags, const char *text, int length, WCHAR *wide, int capacity);
 
 #endif

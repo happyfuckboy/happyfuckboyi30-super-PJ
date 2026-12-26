@@ -23,6 +23,9 @@ ORDINALS = {
     'RoundRect': 942, 'Polygon': 939, 'CreateCompatibleDC': 910, 'CreateCompatibleBitmap': 902, 'BitBlt': 903,
     'DeleteDC': 911, 'FindWindowW': 286, 'PostMessageW': 865, 'GetWindowThreadProcessId': 292, 'OpenProcess': 509,
     'ReadProcessMemory': 506, 'CloseHandle': 553, 'MultiByteToWideChar': 196, 'GetTickCount': 535,
+    'GetLocalTime': 23, 'Sleep': 496, 'EnumWindows': 291, 'IsWindowVisible': 886, 'GetWindowRect': 248,
+    'SystemTimeToFileTime': 19, 'FileTimeToSystemTime': 20,
+    'ShowWindow': 266, 'GetForegroundWindow': 701, 'GetClassNameW': 283, 'GetWindowTextW': 257, 'wsprintfW': 56,
 }
 SECTIONS = {'.text': 0x60000020, '.data': 0xC0000040}
 LAYOUT = f"""
