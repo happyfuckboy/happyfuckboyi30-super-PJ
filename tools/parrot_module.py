@@ -15,8 +15,26 @@ DATA_OUT = 0x3c
 PIN = 1 << 28
 BOOT_SECONDS = 1.0
 
+ADDRESS = '00267E000001'  # 시험용 가짜 주소. 순정은 콜론 없는 16진수 12자리만 읽는다
+
+PHONE = '001122334455'  # 페어링된 것으로 꾸민 시험용 폰
+
 # 질문 명령에 돌려줄 줄. 여기 없는 명령은 OK만 보낸다.
-ANSWERS = {}
+# 콜론 뒤에 빈칸을 넣으면 순정이 줄을 통째로 버린다.
+ANSWERS = {
+    '+CGMI': ('+CGMI:PARROT',),
+    '+CGMM': ('+CGMM:CK5050P',),
+    '+CGMR': ('+CGMR:1.00',),
+    '+CGMREX': ("+CGMREX:'1.00',1,'1.00','1.00',0001",),
+    '*PPAU?': ("*PPAU:1,'0000'",),
+    '*PSFN?': ("*PSFN:'i30'",),
+    '*PSCM?': ('*PSCM:0',),
+    '*PSCA?': ('*PSCA:1',),
+    '*PSDM?': ('*PSDM:0',),
+    '*PBSM?': ('*PBSM:0',),
+    '*PLPD=?': ('*PLPD:1',),
+    '*PLPD': (f"*PLPD:P1,'TEST PHONE',{PHONE},7A020C,1,1,1,1",),
+}
 
 
 class ParrotModule:
@@ -35,6 +53,8 @@ class ParrotModule:
         self.buffer.clear()
         self.queue.clear()
         self.later(BOOT_SECONDS, '*PSTU')
+        # 주소를 받아야 순정이 준비 상태로 보고 첫 명령을 보낸다.
+        self.later(BOOT_SECONDS + 0.2, f'*PBDADDR:{ADDRESS}')
 
     def say(self, line):
         self.log(f'< {line}')

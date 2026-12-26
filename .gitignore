@@ -9,3 +9,6 @@
 !tools/*.py
 !docs/
 !docs/*.md
+!app/
+!app/*.c
+!app/*.h
