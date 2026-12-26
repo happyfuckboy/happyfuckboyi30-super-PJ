@@ -3,6 +3,7 @@
 COM4는 외부 직렬 칩(quart.dll)의 첫 채널이다: 주소 0x18000000, 레지스터 간격 2바이트, 인터럽트 GPIO 28.
 리셋은 GPIO3의 28번이다. 주소는 순정 ROM의 default.hv, 리셋 선은 부팅 중 관찰로 확인했다. 명령은 CR/LF로 끝나는 글자이며, 모르는 명령에는 OK만 답한다.
 """
+import os
 from collections import deque
 from time import monotonic
 
@@ -32,19 +33,48 @@ ANSWERS = {
     '*PSCA?': ('*PSCA:1',),
     '*PSDM?': ('*PSDM:0',),
     '*PBSM?': ('*PBSM:0',),
+    '*PGMT=P1': ('*PGMT:P1,1',),
     '*PLPD=?': ('*PLPD:1',),
     '*PLPD': (f"*PLPD:P1,'TEST PHONE',{PHONE},7A020C,1,1,1,1",),
 }
 
+# 서비스 번호와 상태. 순정이 *PBSN을 처리하는 코드에서 읽었고, 이름은 저장 위치와 동작으로 짐작했다.
+CALL, MUSIC, CONTROL = 1, 3, 5
+CONNECTED, FAILED, CLOSED = 0, 1, 3
+PLAY_KEY, PAUSE_KEY, NEXT_KEY, PREVIOUS_KEY = 5, 6, 8, 4
+PLAYING, STOPPED = 1, 2
+TITLE, ARTIST = 1, 2
+SONGS = (('첫 번째 시험 곡', '시험 가수'), ('아주 긴 제목이 화면에서 어떻게 잘리는지 보는 두 번째 시험 곡', '다른 가수'))
+CONNECT_SECONDS = 2.0
+FAIL_SECONDS = 5.0
+
+
+def read_scenario(text):
+    """'60:loss,150:back'을 [(60.0, 'loss'), (150.0, 'back')]로 바꾼다. 시각은 리셋이 풀린 뒤의 초."""
+    steps = (step.split(':') for step in text.split(',') if step)
+    return [(float(seconds), action) for seconds, action in steps]
+
 
 class ParrotModule:
-    """글자 명령을 받아 응답 줄을 만든다."""
+    """글자 명령을 받아 응답 줄을 만든다.
+
+    환경변수 PARROT_SCENARIO로 상황을 만든다: 신호가 끊김(loss, 경고가 나중), 신호가 끊김(warn, 경고가 먼저), 폰이 스스로 끊음(leave), 폰이 돌아옴(back).
+    PARROT_DEAF는 주소를 알린 뒤 명령을 못 듣는 시간(초)이다. 모듈의 준비가 늦은 경우를 흉내 낸다.
+    """
 
     def __init__(self, send, log):
         self.send_bytes = send
         self.log = log
         self.buffer = bytearray()
         self.queue = deque()
+        self.scenario = read_scenario(os.environ.get('PARROT_SCENARIO', ''))
+        self.events = []
+        self.phone_near = True
+        self.services = set()
+        self.song = 0
+        self.key_down = False
+        self.deaf_seconds = float(os.environ.get('PARROT_DEAF', '0'))
+        self.deaf_until = 0.0
 
     def later(self, seconds, line):
         self.queue.append((monotonic() + seconds, line))
@@ -52,6 +82,10 @@ class ParrotModule:
     def boot(self):
         self.buffer.clear()
         self.queue.clear()
+        self.services.clear()
+        now = monotonic()
+        self.deaf_until = now + BOOT_SECONDS + 0.2 + self.deaf_seconds
+        self.events = [(now + seconds, action) for seconds, action in self.scenario]
         self.later(BOOT_SECONDS, '*PSTU')
         # 주소를 받아야 순정이 준비 상태로 보고 첫 명령을 보낸다.
         self.later(BOOT_SECONDS + 0.2, f'*PBDADDR:{ADDRESS}')
@@ -67,17 +101,76 @@ class ParrotModule:
         line = self.buffer.decode('utf-8', 'replace').strip()
         self.buffer.clear()
         if line:
-            self.log(f'> {line}')
-            self.command(line)
+            deaf = monotonic() < self.deaf_until
+            self.log(f'> {line}' + (' (못 들음)' if deaf else ''))
+            if not deaf:
+                self.command(line)
 
     def command(self, line):
         name = line[2:] if line.upper().startswith('AT') else line
         for answer in ANSWERS.get(name, ()):
             self.say(answer)
         self.say('OK')
+        if name.startswith('*PBSC=P1,'):
+            _, turn_on, service = name.split(',')
+            self.connect(int(service)) if turn_on == '1' else self.close({int(service)})
+        elif name.startswith('*PKEV='):
+            self.press(int(name[6:].split(',')[0]))
+        elif name.startswith('*DGED='):
+            self.tell_song()
+
+    def press(self, key):
+        """순정은 한 번 누를 때 같은 명령을 두 번 보낸다. 둘째에서 폰이 반응한 것으로 친다."""
+        self.key_down = not self.key_down
+        if self.key_down or CONTROL not in self.services:
+            return
+        if key in (NEXT_KEY, PREVIOUS_KEY):
+            self.song = (self.song + (1 if key == NEXT_KEY else -1)) % len(SONGS)
+        self.say(f'*DGPS:P1,{STOPPED if key == PAUSE_KEY else PLAYING},0')
+        self.tell_song()
+
+    def tell_song(self):
+        title, artist = SONGS[self.song]
+        self.say(f"*DGED:P1,{TITLE},'{title}'")
+        self.say(f"*DGED:P1,{ARTIST},'{artist}'")
+
+    def connect(self, service):
+        if not self.phone_near:
+            self.later(FAIL_SECONDS, f'*PBSN:P1,{FAILED},{service}')
+            # 링크 실패도 알려야 순정이 다음 시도를 한다.
+            self.later(FAIL_SECONDS, f'*PSBD:P1,{FAILED}')
+            return
+        if not self.services:
+            self.later(CONNECT_SECONDS, f'*PSBD:P1,{CONNECTED}')
+        # 폰은 통화가 붙으면 음악과 곡 제어도 이어서 연결한다.
+        wanted = (CALL, MUSIC, CONTROL) if service == CALL else (service,)
+        for order, item in enumerate(item for item in wanted if item not in self.services):
+            self.later(CONNECT_SECONDS + 0.2 + order, f'*PBSN:P1,{CONNECTED},{item}')
+            self.services.add(item)
+
+    def close(self, services):
+        for service in sorted(services & self.services, reverse=True):
+            self.say(f'*PBSN:P1,{CLOSED},{service}')
+            self.services.discard(service)
+        if not self.services:
+            self.say(f'*PSBD:P1,{CLOSED}')
+
+    def act(self, action):
+        self.log(f'# {action}')
+        self.phone_near = action == 'back'
+        # 순정은 이 경고를 받아야 다시 연결하기를 되풀이한다. 실제 모듈이 경고를 언제 보내는지는 모른다.
+        warning = '*PWNG:2,P1' if self.services else None
+        if action == 'warn' and warning:
+            self.say(warning)
+        if not self.phone_near:
+            self.close(set(self.services))
+        if action == 'loss' and warning:
+            self.say(warning)
 
     def poll(self):
         now = monotonic()
+        while self.events and self.events[0][0] <= now:
+            self.act(self.events.pop(0)[1])
         while self.queue and self.queue[0][0] <= now:
             self.say(self.queue.popleft()[1])
 

@@ -9,6 +9,8 @@
 !tools/*.py
 !docs/
 !docs/*.md
+!docs/시안/
+!docs/시안/*.png
 !app/
 !app/*.c
 !app/*.h

@@ -16,14 +16,24 @@ typedef struct {
     const WCHAR *menu, *name;
 } WNDCLASS;
 
-enum { WM_PAINT = 0x0f, WM_TIMER = 0x113, WM_LBUTTONDOWN = 0x201 };
+typedef struct {
+    long height, width, escapement, orientation, weight;
+    unsigned char italic, underline, strike, charset, out, clip, quality, pitch;
+    WCHAR face[32];
+} LOGFONT;
+typedef struct { long x, y; } POINT;
+
+enum { WM_PAINT = 0x0f, WM_COMMAND = 0x111, WM_TIMER = 0x113, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202 };
 enum { WS_EX_TOPMOST = 8, WS_EX_NOACTIVATE = 0x08000000 };
 enum { SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10 };
 #define HWND_TOPMOST ((HANDLE)-1)
 #define WS_POPUP 0x80000000u
 #define WS_VISIBLE 0x10000000u
-enum { DT_CENTER = 1, DT_VCENTER = 4, DT_SINGLELINE = 0x20, TRANSPARENT = 1 };
+enum { DT_LEFT = 0, DT_CENTER = 1, DT_VCENTER = 4, DT_SINGLELINE = 0x20, DT_END_ELLIPSIS = 0x8000,
+       TRANSPARENT = 1 };
+enum { FW_BOLD = 700, ANTIALIASED_QUALITY = 4, NULL_PEN = 8, CP_UTF8 = 65001, SRCCOPY = 0x00cc0020 };
 
+void *memset(void *target, int value, unsigned size);
 void OutputDebugStringW(const WCHAR *text);
 unsigned short RegisterClassW(const WNDCLASS *kind);
 HANDLE CreateWindowExW(unsigned extended, const WCHAR *kind, const WCHAR *title, unsigned style, int x, int y,
@@ -44,5 +54,22 @@ int SetWindowPos(HANDLE window, HANDLE after, int x, int y, int width, int heigh
 unsigned SetTimer(HANDLE window, unsigned id, unsigned milliseconds, void *callback);
 int SetBkMode(HANDLE dc, int mode);
 unsigned SetTextColor(HANDLE dc, unsigned color);
+HANDLE CreateFontIndirectW(const LOGFONT *font);
+HANDLE SelectObject(HANDLE dc, HANDLE object);
+HANDLE GetStockObject(int number);
+int RoundRect(HANDLE dc, int left, int top, int right, int bottom, int width, int height);
+int Polygon(HANDLE dc, const POINT *points, int count);
+HANDLE CreateCompatibleDC(HANDLE dc);
+HANDLE CreateCompatibleBitmap(HANDLE dc, int width, int height);
+int BitBlt(HANDLE target, int x, int y, int width, int height, HANDLE source, int from_x, int from_y, unsigned mode);
+int DeleteDC(HANDLE dc);
+HANDLE FindWindowW(const WCHAR *kind, const WCHAR *title);
+int PostMessageW(HANDLE window, unsigned message, unsigned wparam, long lparam);
+unsigned GetWindowThreadProcessId(HANDLE window, unsigned *process);
+HANDLE OpenProcess(unsigned access, int inherit, unsigned process);
+int ReadProcessMemory(HANDLE process, const void *address, void *buffer, unsigned size, unsigned *done);
+int CloseHandle(HANDLE handle);
+unsigned GetTickCount(void);
+int MultiByteToWideChar(unsigned page, unsigned flags, const char *text, int length, WCHAR *wide, int capacity);
 
 #endif

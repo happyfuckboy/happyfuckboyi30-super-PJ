@@ -19,7 +19,10 @@ ORDINALS = {
     'GetMessageW': 861, 'TranslateMessage': 870, 'DispatchMessageW': 859, 'BeginPaint': 260, 'EndPaint': 261,
     'GetClientRect': 249, 'InvalidateRect': 250, 'FillRect': 935, 'DrawTextW': 945, 'CreateSolidBrush': 931,
     'DeleteObject': 912, 'SetBkMode': 923, 'SetTextColor': 924, 'memcpy': 1044, 'memset': 1047,
-    'SetWindowPos': 247, 'SetTimer': 875,
+    'SetWindowPos': 247, 'SetTimer': 875, 'CreateFontIndirectW': 895, 'SelectObject': 921, 'GetStockObject': 919,
+    'RoundRect': 942, 'Polygon': 939, 'CreateCompatibleDC': 910, 'CreateCompatibleBitmap': 902, 'BitBlt': 903,
+    'DeleteDC': 911, 'FindWindowW': 286, 'PostMessageW': 865, 'GetWindowThreadProcessId': 292, 'OpenProcess': 509,
+    'ReadProcessMemory': 506, 'CloseHandle': 553, 'MultiByteToWideChar': 196, 'GetTickCount': 535,
 }
 SECTIONS = {'.text': 0x60000020, '.data': 0xC0000040}
 LAYOUT = f"""
